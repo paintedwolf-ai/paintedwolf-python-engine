@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproducible PY07 target builder for darwin-arm64 and linux-amd64.
+# Reproducible PY07 target builder for darwin-arm64, linux-amd64, and linux-arm64.
 # Common ABI, metering, WABT translation, C compilation, producer tests, and
 # packaging live here; platform-specific link/sign/symbol-audit steps live in
 # scripts/targets/<platform>.sh.
@@ -32,6 +32,7 @@ resolve_target_platform() {
   case "$os/$arch" in
     Darwin/arm64) echo "darwin-arm64" ;;
     Linux/x86_64) echo "linux-amd64" ;;
+    Linux/aarch64) echo "linux-arm64" ;;
     *)
       echo "Unsupported platform: $os/$arch" >&2
       return 1
