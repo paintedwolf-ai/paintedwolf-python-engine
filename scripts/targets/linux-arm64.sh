@@ -11,7 +11,7 @@ target_sha256() {
 }
 
 target_jobs() {
-  nproc
+  echo "${PW_BUILD_JOBS:-$(nproc)}"
 }
 
 target_link_and_sign() {
