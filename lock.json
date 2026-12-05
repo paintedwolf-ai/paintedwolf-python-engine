@@ -11,7 +11,7 @@
     "source_url": "https://www.python.org/ftp/python/3.12.0/Python-3.12.0.tar.xz",
     "source_sha256": "795c34f44df45a0e9b9710c8c71c15c671871524cd412ca14def212e8ccb155d",
     "guest_archive_name": "python-3.12.0-wasi-v0.6.0.tar.gz",
-    "wasm_sha256": "269babdcdbe7835ce7ada23e25d4e80a3f864b6014cdc39d115f57f2aad76490"
+    "wasm_sha256": "be0a1d02d3fae2b9e69513f76bab1ae98f2981729ca6ed0ff78b08c644cf18df"
   },
   "build_time_tools": {
     "wasi_sdk": "20.0",
@@ -119,7 +119,7 @@
   },
   "metering": {
     "algorithm_version": "pw-loop-func-i64/v1",
-    "metered_wasm_sha256": "07de8a482f33b20a4b91a2959099b67397ecac2821209ba462ab69854ef9283b"
+    "metered_wasm_sha256": "a699cd6448c346ff92c60c8869cec49a358b9cf27b79795e810139163e868a21"
   },
   "wabt": {
     "version": "1.0.42",

@@ -18,8 +18,8 @@ ENGINE_TAG="pw-cpython-wasi-engine-v0.6.0"
 WABT_VERSION="1.0.42"
 WABT_URL="https://github.com/WebAssembly/wabt/releases/download/1.0.42/wabt-1.0.42.tar.xz"
 WABT_SHA256="a76cda3c174a43097863a07fc0b0c202f770f53e21806ea2636f167d1ffb1e30"
-CPYTHON_WASM_SHA256="269babdcdbe7835ce7ada23e25d4e80a3f864b6014cdc39d115f57f2aad76490"
-METERED_WASM_SHA256="07de8a482f33b20a4b91a2959099b67397ecac2821209ba462ab69854ef9283b"
+CPYTHON_WASM_SHA256="be0a1d02d3fae2b9e69513f76bab1ae98f2981729ca6ed0ff78b08c644cf18df"
+METERED_WASM_SHA256="a699cd6448c346ff92c60c8869cec49a358b9cf27b79795e810139163e868a21"
 
 resolve_target_platform() {
   if [[ -n "${PW_TARGET_PLATFORM:-}" ]]; then
@@ -196,11 +196,42 @@ EOF
 
 ARCHIVE_NAME="$ENGINE_TAG-$PLATFORM.tar.gz"
 find "$STAGE" -name '._*' -delete
-COPYFILE_DISABLE=1 tar -czf "$OUT_DIR/$ARCHIVE_NAME" -C "$STAGE" .
-if tar -tzf "$OUT_DIR/$ARCHIVE_NAME" | grep -E '(^|/)\._' >/dev/null; then
-  echo "ERROR: AppleDouble ._* metadata entries found in $ARCHIVE_NAME" >&2
-  exit 1
-fi
+python3 - "$STAGE" "$OUT_DIR/$ARCHIVE_NAME" "${SOURCE_DATE_EPOCH:-1700000000}" <<'PYEOF'
+import gzip, sys, tarfile
+from pathlib import Path
+stage = Path(sys.argv[1])
+archive_path = Path(sys.argv[2])
+epoch = int(sys.argv[3])
+members = sorted(
+    [p for p in stage.rglob("*") if not p.name.startswith("._")],
+    key=lambda p: p.relative_to(stage).as_posix(),
+)
+with open(archive_path, "wb") as raw_f:
+    with gzip.GzipFile(filename="", mode="wb", fileobj=raw_f, mtime=0) as gz_f:
+        with tarfile.open(fileobj=gz_f, mode="w", format=tarfile.GNU_FORMAT) as tf:
+            for p in members:
+                arcname = p.relative_to(stage).as_posix()
+                ti = tf.gettarinfo(str(p), arcname=arcname)
+                ti.uid = 0
+                ti.gid = 0
+                ti.uname = ""
+                ti.gname = ""
+                ti.mtime = epoch
+                if ti.isdir():
+                    ti.mode = 0o755
+                elif ti.isfile():
+                    ti.mode = 0o755 if (ti.mode & 0o111) else 0o644
+                if ti.isfile():
+                    with open(p, "rb") as f:
+                        tf.addfile(ti, f)
+                else:
+                    tf.addfile(ti)
+with tarfile.open(archive_path, "r:gz") as tf:
+    bad = [m.name for m in tf.getmembers() if any(part.startswith("._") for part in m.name.split("/"))]
+    if bad:
+        print(f"ERROR: AppleDouble ._* metadata entries found in {archive_path.name}: {bad[:5]}", file=sys.stderr)
+        sys.exit(1)
+PYEOF
 cp "$STAGE/artifact-manifest.json" "$OUT_DIR/artifact-manifest-$PLATFORM.json"
 (cd "$OUT_DIR" && target_sha256 "$ARCHIVE_NAME" "artifact-manifest-$PLATFORM.json" > "SHA256SUMS-$PLATFORM")
 echo "[7/7] Packaged $OUT_DIR/$ARCHIVE_NAME"

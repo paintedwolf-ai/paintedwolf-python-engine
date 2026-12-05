@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	pinnedInputSHA256   = "269babdcdbe7835ce7ada23e25d4e80a3f864b6014cdc39d115f57f2aad76490"
-	pinnedMeteredSHA256 = "07de8a482f33b20a4b91a2959099b67397ecac2821209ba462ab69854ef9283b"
+	pinnedInputSHA256   = "be0a1d02d3fae2b9e69513f76bab1ae98f2981729ca6ed0ff78b08c644cf18df"
+	pinnedMeteredSHA256 = "a699cd6448c346ff92c60c8869cec49a358b9cf27b79795e810139163e868a21"
 )
 
 func TestInstrumentWasmFuelByteEquivalence(t *testing.T) {
