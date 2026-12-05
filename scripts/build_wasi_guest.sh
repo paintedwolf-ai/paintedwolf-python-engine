@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Reproducible PY10 source builder for CPython 3.12.0/WASI with statically linked
+# Reproducible source builder for CPython 3.12.0/WASI with statically linked
 # zlib, bzip2, sqlite3, libjpeg, libxml2 (--without-http --without-ftp), libxslt,
-# and built-in Pillow 11.1.0 (PIL._imaging) + lxml 5.3.0 (lxml.etree, lxml._elementpath).
+# and built-in Pillow 13.0.0 (PIL._imaging) + lxml 5.3.0 (lxml.etree, lxml._elementpath).
 #
 # Usage: scripts/build_wasi_guest.sh <cache_dir> <work_dir> <out_dir>
 set -euo pipefail
@@ -38,7 +38,7 @@ fetch_verified sqlite-autoconf-3450300.tar.gz "https://www.sqlite.org/2024/sqlit
 fetch_verified jpegsrc.v9f.tar.gz             "https://www.ijg.org/files/jpegsrc.v9f.tar.gz"                                                                   "04705c110cb2469caa79fb71fba3d7bf834914706e9641a4589485c1f832565b"
 fetch_verified libxml2-2.12.9.tar.xz          "https://download.gnome.org/sources/libxml2/2.12/libxml2-2.12.9.tar.xz"                                          "59912db536ab56a3996489ea0299768c7bcffe57169f0235e7f962a91f483590"
 fetch_verified libxslt-1.1.42.tar.xz          "https://download.gnome.org/sources/libxslt/1.1/libxslt-1.1.42.tar.xz"                                           "85ca62cac0d41fc77d3f6033da9df6fd73d20ea2fc18b0a3609ffb4110e1baeb"
-fetch_verified pillow-11.1.0.tar.gz           "https://files.pythonhosted.org/packages/source/p/pillow/pillow-11.1.0.tar.gz"                                   "368da70808b36d73b4b390a8ffac11069f8a5c85f29eff1f1b01bcf3ef5b2a20"
+fetch_verified pillow-13.0.0.tar.gz           "https://files.pythonhosted.org/packages/ce/a4/9cc30690a394a8305e8be4c9036aa16d0dfddadd09079860b582f562496d/pillow-13.0.0.tar.gz" "cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510"
 fetch_verified lxml-5.3.0.tar.gz              "https://files.pythonhosted.org/packages/source/l/lxml/lxml-5.3.0.tar.gz"                                        "4e109ca30d1edec1ac60cdbe341905dc3b8f55b16855e03a54aaf59e51ec8c6f"
 
 WASI_SDK="$CACHE_DIR/wasi-sdk-20.0"
@@ -149,13 +149,13 @@ if [[ ! -f "$SYSROOT/lib/libxslt.a" ]]; then
   )
 fi
 
-# 7. CPython 3.12.0 + Pillow 11.1.0 + lxml 5.3.0
+# 7. CPython 3.12.0 + Pillow 13.0.0 + lxml 5.3.0
 PY_SRC="$WORK_DIR/src/Python-3.12.0"
-PIL_SRC="$WORK_DIR/src/pillow-11.1.0"
+PIL_SRC="$WORK_DIR/src/pillow-13.0.0"
 LXML_SRC="$WORK_DIR/src/lxml-5.3.0"
 PY_BUILD="$WORK_DIR/build-python-wasi"
 [[ -d "$PY_SRC" ]] || tar -xf "$DL/Python-3.12.0.tar.xz" -C "$WORK_DIR/src"
-[[ -d "$PIL_SRC" ]] || tar -xzf "$DL/pillow-11.1.0.tar.gz" -C "$WORK_DIR/src"
+[[ -d "$PIL_SRC" ]] || tar -xzf "$DL/pillow-13.0.0.tar.gz" -C "$WORK_DIR/src"
 [[ -d "$LXML_SRC" ]] || tar -xzf "$DL/lxml-5.3.0.tar.gz" -C "$WORK_DIR/src"
 
 cat > "$PY_SRC/Modules/Setup.local" <<EOF
@@ -192,22 +192,17 @@ wait
 "$AR" rcs "$SYSROOT/lib/libpw_lxml.a" "$LXML_OBJ/etree.o" "$LXML_OBJ/_elementpath.o"
 "$RANLIB" "$SYSROOT/lib/libpw_lxml.a"
 
-# Build Pillow 11.1.0 _imaging static archive
-# Patch Pillow's 7 1-arg METH_NOARGS functions to 2-arg PyCFunction for Wasm call_indirect type safety
+# Build Pillow 13.0.0 _imaging static archive
+# Pillow 13.0.0 fixed the previous 7 1-arg METH_NOARGS functions upstream, but introduced
+# 2 1-arg Arrow PyCapsule METH_VARARGS callbacks; patch them to 2-arg PyCFunction for Wasm
+# call_indirect type safety.
 python3 - "$PIL_SRC" <<'PYEOF'
 import os, sys
 pil_src = sys.argv[1]
 patches = {
     "src/_imaging.c": [
-        ("_isblock(ImagingObject *self)", "_isblock(ImagingObject *self, PyObject *Py_UNUSED(ignored))"),
-        ("_getextrema(ImagingObject *self)", "_getextrema(ImagingObject *self, PyObject *Py_UNUSED(ignored))"),
-        ("_getprojection(ImagingObject *self)", "_getprojection(ImagingObject *self, PyObject *Py_UNUSED(ignored))"),
-        ("_split(ImagingObject *self)", "_split(ImagingObject *self, PyObject *Py_UNUSED(ignored))"),
-        ("_getpalettemode(ImagingObject *self)", "_getpalettemode(ImagingObject *self, PyObject *Py_UNUSED(ignored))"),
-        ("_chop_invert(ImagingObject *self)", "_chop_invert(ImagingObject *self, PyObject *Py_UNUSED(ignored))"),
-    ],
-    "src/encode.c": [
-        ("_encode_to_pyfd(ImagingEncoderObject *encoder)", "_encode_to_pyfd(ImagingEncoderObject *encoder, PyObject *Py_UNUSED(ignored))"),
+        ("ExportArrowSchemaPyCapsule(ImagingObject *self)", "ExportArrowSchemaPyCapsule(ImagingObject *self, PyObject *Py_UNUSED(ignored))"),
+        ("ExportArrowArrayPyCapsule(ImagingObject *self)", "ExportArrowArrayPyCapsule(ImagingObject *self, PyObject *Py_UNUSED(ignored))"),
     ],
 }
 for rel, reps in patches.items():
@@ -223,17 +218,25 @@ PYEOF
 PIL_OBJ="$WORK_DIR/obj-pillow"
 rm -rf "$PIL_OBJ" && mkdir -p "$PIL_OBJ"
 python3 - "$CLANG" "$WASI_SYSROOT" "$SYSROOT" "$PY_BUILD" "$PY_SRC" "$PIL_SRC" "$PIL_OBJ" "$JOBS" <<'PYEOF'
-import concurrent.futures, os, subprocess, sys
+import ast, concurrent.futures, os, subprocess, sys
 clang, wasi_sysroot, sysroot, py_build, py_src, pil_src, pil_obj, jobs = sys.argv[1:]
-srcs = ["src/_imaging.c", "src/decode.c", "src/encode.c", "src/display.c", "src/map.c", "src/outline.c", "src/path.c"]
-for fn in sorted(os.listdir(os.path.join(pil_src, "src", "libImaging"))):
-    if fn.endswith(".c") and fn not in ("Jpeg2KDecode.c", "Jpeg2KEncode.c", "TiffDecode.c", "Dib.c"):
-        srcs.append(os.path.join("src", "libImaging", fn))
+tree = ast.parse(open(os.path.join(pil_src, "setup.py")).read())
+vals = {}
+for node in tree.body:
+    if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+        if node.targets[0].id in ("_IMAGING", "_LIB_IMAGING"):
+            vals[node.targets[0].id] = ast.literal_eval(node.value)
+srcs = (
+    ["src/_imaging.c"]
+    + [os.path.join("src", f"{name}.c") for name in vals["_IMAGING"]]
+    + ["src/libImaging/Mode.c"]
+    + [os.path.join("src", "libImaging", f"{name}.c") for name in vals["_LIB_IMAGING"]]
+)
 base = [
     clang, f"--sysroot={wasi_sysroot}", "-O2", "-g0",
     "-D_WASI_EMULATED_SIGNAL", "-D_WASI_EMULATED_PROCESS_CLOCKS",
     f"-I{sysroot}/include", f"-I{py_build}", f"-I{py_src}/Include", f"-I{py_src}/Include/internal",
-    f"-I{pil_src}/src/libImaging", "-DHAVE_LIBZ=1", "-DHAVE_LIBJPEG=1", '-DPILLOW_VERSION="11.1.0"',
+    f"-I{pil_src}/src/libImaging", "-DHAVE_LIBZ=1", "-DHAVE_LIBJPEG=1", '-DPILLOW_VERSION="13.0.0"',
     "-Werror=cast-function-type", "-Wno-cast-function-type-strict",
 ]
 def one(rel):

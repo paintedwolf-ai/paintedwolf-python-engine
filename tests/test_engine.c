@@ -496,8 +496,8 @@ int main(int argc, char** argv) {
     CHECK(id != NULL, "identity non-null");
     CHECK(id->abi_version == PW_PY_ENGINE_ABI_VERSION, "abi_version == 1");
     CHECK(id->import_count == PW_PY_ENGINE_IMPORT_COUNT, "import_count == 43");
-    CHECK(strcmp(id->cpython_wasm_sha256, "fd955c1b91ef90a070564314f9bc6c98443bc731c462191ebca2e5a1ec317c8c") == 0, "cpython_wasm_sha256");
-    CHECK(strcmp(id->metered_wasm_sha256, "22d6ad6719bd89707465bcf066b02b411d53ebe710cce056af3ec41cbaca257d") == 0, "metered_wasm_sha256");
+    CHECK(strcmp(id->cpython_wasm_sha256, "701f0bef01e749beff915140ed0bad277b7f0b4d3bbe5acebab3f88d0462de74") == 0, "cpython_wasm_sha256");
+    CHECK(strcmp(id->metered_wasm_sha256, "86277bb1f67b2d481da155cca594fd7d52b9047a51b81afebf2ce1633b16e04c") == 0, "metered_wasm_sha256");
     CHECK(strcmp(id->wabt_version, "1.0.42") == 0, "wabt_version == 1.0.42");
     printf("[PASS] 1. identity handshake (tag=%s platform=%s commit=%s)\n", id->engine_tag, id->platform, id->source_commit);
 
@@ -661,8 +661,11 @@ int main(int argc, char** argv) {
             "assert conn.execute('SELECT v FROM t').fetchone() == (7,)\n"
             "pil_pkg = types.ModuleType('PIL'); pil_pkg.__path__ = []; sys.modules['PIL'] = pil_pkg\n"
             "import PIL._imaging as core\n"
+            "assert core.PILLOW_VERSION == '13.0.0', core.PILLOW_VERSION\n"
             "im = core.new('RGBA', (16, 16))\n"
             "assert im.size == (16, 16)\n"
+            "assert im.crop((2, 2, 10, 10)).size == (8, 8)\n"
+            "assert im.resize((8, 8), 1).size == (8, 8)\n"
             "assert hasattr(core, 'jpeg_encoder') and hasattr(core, 'zip_encoder')\n"
             "bands = im.split()\n"
             "assert len(bands) == 4\n"
@@ -670,6 +673,9 @@ int main(int argc, char** argv) {
             "assert len(bands[3].getprojection()) == 2\n"
             "assert isinstance(im.isblock(), int)\n"
             "assert im.chop_invert().size == (16, 16)\n"
+            "pim = core.new('P', (4, 4)); assert pim.getpalettemode() == 'RGB'\n"
+            "assert type(im.__arrow_c_schema__()).__name__ == 'PyCapsule'\n"
+            "assert type(im.__arrow_c_array__()).__name__ == 'PyCapsule'\n"
             "lxml_pkg = types.ModuleType('lxml'); lxml_pkg.__path__ = []; sys.modules['lxml'] = lxml_pkg\n"
             "import lxml.etree as etree\n"
             "doc = etree.fromstring(b'<r xmlns:n=\"urn:t\"><n:k>ok</n:k></r>')\n"
@@ -972,6 +978,6 @@ int main(int argc, char** argv) {
     }
 
     dlclose(dl);
-    printf("ALL 12 CUMULATIVE v0.5.0 PRODUCER TESTS PASSED\n");
+    printf("ALL 12 CUMULATIVE v0.6.0 PRODUCER TESTS PASSED\n");
     return 0;
 }

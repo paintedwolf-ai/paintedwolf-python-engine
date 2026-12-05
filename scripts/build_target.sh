@@ -14,12 +14,12 @@ OUT_DIR="$5"
 SOURCE_COMMIT="$6"
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ENGINE_TAG="pw-cpython-wasi-engine-v0.5.0"
+ENGINE_TAG="pw-cpython-wasi-engine-v0.6.0"
 WABT_VERSION="1.0.42"
 WABT_URL="https://github.com/WebAssembly/wabt/releases/download/1.0.42/wabt-1.0.42.tar.xz"
 WABT_SHA256="a76cda3c174a43097863a07fc0b0c202f770f53e21806ea2636f167d1ffb1e30"
-CPYTHON_WASM_SHA256="fd955c1b91ef90a070564314f9bc6c98443bc731c462191ebca2e5a1ec317c8c"
-METERED_WASM_SHA256="22d6ad6719bd89707465bcf066b02b411d53ebe710cce056af3ec41cbaca257d"
+CPYTHON_WASM_SHA256="701f0bef01e749beff915140ed0bad277b7f0b4d3bbe5acebab3f88d0462de74"
+METERED_WASM_SHA256="86277bb1f67b2d481da155cca594fd7d52b9047a51b81afebf2ce1633b16e04c"
 
 resolve_target_platform() {
   if [[ -n "${PW_TARGET_PLATFORM:-}" ]]; then
