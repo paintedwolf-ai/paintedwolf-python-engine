@@ -51,6 +51,9 @@ source "$TARGET_ADAPTER"
 JOBS="$(target_jobs)"
 
 mkdir -p "$CACHE_DIR" "$WORK_DIR" "$OUT_DIR"
+CACHE_DIR="$(cd "$CACHE_DIR" && pwd)"
+WORK_DIR="$(cd "$WORK_DIR" && pwd)"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
 # 1. Verify pinned python.wasm
 GOT_WASM_SHA="$(target_sha256 "$PYTHON_WASM" | awk '{print $1}')"
@@ -118,6 +121,9 @@ mkdir -p "$OBJ_DIR"
 
 COMMON_CFLAGS=(
   -O1 -g0 -fPIC -fvisibility=hidden
+  -ffile-prefix-map="$WORK_DIR=/build"
+  -ffile-prefix-map="$REPO_ROOT=/src"
+  -ffile-prefix-map="$CACHE_DIR=/cache"
   -DWASM_RT_MEMCHECK_BOUNDS_CHECK=1
   -DWASM_RT_STACK_DEPTH_COUNT=1
   -DWASM_RT_USE_SEGUE=0
@@ -196,12 +202,34 @@ EOF
 
 ARCHIVE_NAME="$ENGINE_TAG-$PLATFORM.tar.gz"
 find "$STAGE" -name '._*' -delete
-python3 - "$STAGE" "$OUT_DIR/$ARCHIVE_NAME" "${SOURCE_DATE_EPOCH:-1700000000}" <<'PYEOF'
+python3 - "$STAGE" "$OUT_DIR/$ARCHIVE_NAME" "${SOURCE_DATE_EPOCH:-1700000000}" "$WORK_DIR" "$REPO_ROOT" "$CACHE_DIR" "${HOME:-}" "$(id -un)" <<'PYEOF'
 import gzip, sys, tarfile
 from pathlib import Path
 stage = Path(sys.argv[1])
 archive_path = Path(sys.argv[2])
 epoch = int(sys.argv[3])
+work_dir, repo_root, cache_dir, home_dir, user_name = sys.argv[4:9]
+
+forbidden = []
+for token in (work_dir, repo_root, cache_dir, home_dir):
+    if token and len(token) > 3 and token not in ("/", "/tmp", "/usr", "/var"):
+        forbidden.append(token.encode("utf-8"))
+if user_name and len(user_name) >= 3 and user_name not in ("root", "bin", "sys", "usr", "lib", "var", "tmp", "opt"):
+    forbidden.append(f"/{user_name}/".encode("utf-8"))
+
+leaks = []
+for p in sorted(stage.rglob("*")):
+    if not p.is_file() or p.name.startswith("._"):
+        continue
+    data = p.read_bytes()
+    for pat in forbidden:
+        if pat in data:
+            leaks.append((p.relative_to(stage).as_posix(), pat.decode("utf-8", errors="replace"), data.count(pat)))
+if leaks:
+    for rel, pat, cnt in leaks[:20]:
+        print(f"ERROR: host path leak in staged target member {rel}: {pat!r} ({cnt} occurrences)", file=sys.stderr)
+    sys.exit(1)
+
 members = sorted(
     [p for p in stage.rglob("*") if not p.name.startswith("._")],
     key=lambda p: p.relative_to(stage).as_posix(),
@@ -231,6 +259,7 @@ with tarfile.open(archive_path, "r:gz") as tf:
     if bad:
         print(f"ERROR: AppleDouble ._* metadata entries found in {archive_path.name}: {bad[:5]}", file=sys.stderr)
         sys.exit(1)
+print(f"Verified zero host-path leaks and zero AppleDouble entries in {archive_path.name} ({len(members)} members)")
 PYEOF
 cp "$STAGE/artifact-manifest.json" "$OUT_DIR/artifact-manifest-$PLATFORM.json"
 (cd "$OUT_DIR" && target_sha256 "$ARCHIVE_NAME" "artifact-manifest-$PLATFORM.json" > "SHA256SUMS-$PLATFORM")
