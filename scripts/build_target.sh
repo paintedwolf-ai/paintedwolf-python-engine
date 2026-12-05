@@ -18,8 +18,8 @@ ENGINE_TAG="pw-cpython-wasi-engine-v0.6.0"
 WABT_VERSION="1.0.42"
 WABT_URL="https://github.com/WebAssembly/wabt/releases/download/1.0.42/wabt-1.0.42.tar.xz"
 WABT_SHA256="a76cda3c174a43097863a07fc0b0c202f770f53e21806ea2636f167d1ffb1e30"
-CPYTHON_WASM_SHA256="701f0bef01e749beff915140ed0bad277b7f0b4d3bbe5acebab3f88d0462de74"
-METERED_WASM_SHA256="86277bb1f67b2d481da155cca594fd7d52b9047a51b81afebf2ce1633b16e04c"
+CPYTHON_WASM_SHA256="269babdcdbe7835ce7ada23e25d4e80a3f864b6014cdc39d115f57f2aad76490"
+METERED_WASM_SHA256="07de8a482f33b20a4b91a2959099b67397ecac2821209ba462ab69854ef9283b"
 
 resolve_target_platform() {
   if [[ -n "${PW_TARGET_PLATFORM:-}" ]]; then
@@ -195,7 +195,12 @@ EOF
 (cd "$STAGE" && target_sha256 "$LIB_NAME" include/pw_py_engine.h imports.json artifact-manifest.json LICENSES/* > SHA256SUMS)
 
 ARCHIVE_NAME="$ENGINE_TAG-$PLATFORM.tar.gz"
-tar -czf "$OUT_DIR/$ARCHIVE_NAME" -C "$STAGE" .
+find "$STAGE" -name '._*' -delete
+COPYFILE_DISABLE=1 tar -czf "$OUT_DIR/$ARCHIVE_NAME" -C "$STAGE" .
+if tar -tzf "$OUT_DIR/$ARCHIVE_NAME" | grep -E '(^|/)\._' >/dev/null; then
+  echo "ERROR: AppleDouble ._* metadata entries found in $ARCHIVE_NAME" >&2
+  exit 1
+fi
 cp "$STAGE/artifact-manifest.json" "$OUT_DIR/artifact-manifest-$PLATFORM.json"
 (cd "$OUT_DIR" && target_sha256 "$ARCHIVE_NAME" "artifact-manifest-$PLATFORM.json" > "SHA256SUMS-$PLATFORM")
 echo "[7/7] Packaged $OUT_DIR/$ARCHIVE_NAME"
