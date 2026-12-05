@@ -1,6 +1,6 @@
 {
   "schema_version": "paintedwolf.native-python-engine-release/v1",
-  "engine_tag": "pw-cpython-wasi-engine-v0.6.0",
+  "engine_tag": "pw-cpython-wasi-engine-v0.6.1",
   "source_commit": "0000000000000000000000000000000000000000",
   "abi_version": 1,
   "abi_header_sha256": "9ec5afc672cd5d76cf184b69ae37276f2becebd8a71276d64fda7f986f1d5dbd",
@@ -33,7 +33,7 @@
   "artifacts": {
     "darwin-arm64": {
       "platform": "darwin-arm64",
-      "archive_name": "pw-cpython-wasi-engine-v0.6.0-darwin-arm64.tar.gz",
+      "archive_name": "pw-cpython-wasi-engine-v0.6.1-darwin-arm64.tar.gz",
       "archive_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "library_name": "libpw_cpython_wasi.dylib",
       "library_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
@@ -42,7 +42,7 @@
     },
     "linux-amd64": {
       "platform": "linux-amd64",
-      "archive_name": "pw-cpython-wasi-engine-v0.6.0-linux-amd64.tar.gz",
+      "archive_name": "pw-cpython-wasi-engine-v0.6.1-linux-amd64.tar.gz",
       "archive_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "library_name": "libpw_cpython_wasi.so",
       "library_sha256": "0000000000000000000000000000000000000000000000000000000000000000",

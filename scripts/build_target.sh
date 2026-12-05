@@ -14,7 +14,7 @@ OUT_DIR="$5"
 SOURCE_COMMIT="$6"
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ENGINE_TAG="pw-cpython-wasi-engine-v0.6.0"
+ENGINE_TAG="pw-cpython-wasi-engine-v0.6.1"
 WABT_VERSION="1.0.42"
 WABT_URL="https://github.com/WebAssembly/wabt/releases/download/1.0.42/wabt-1.0.42.tar.xz"
 WABT_SHA256="a76cda3c174a43097863a07fc0b0c202f770f53e21806ea2636f167d1ffb1e30"
@@ -46,6 +46,7 @@ if [[ ! -f "$TARGET_ADAPTER" ]]; then
   echo "ERROR: No target adapter found for platform '$TARGET_PLATFORM' ($TARGET_ADAPTER)" >&2
   exit 1
 fi
+TARGET_CFLAGS=()
 # shellcheck source=/dev/null
 source "$TARGET_ADAPTER"
 JOBS="$(target_jobs)"
@@ -119,14 +120,18 @@ OBJ_DIR="$WORK_DIR/obj"
 rm -rf "$OBJ_DIR"
 mkdir -p "$OBJ_DIR"
 
-COMMON_CFLAGS=(
+MANIFEST_CFLAGS=(
   -O1 -g0 -fPIC -fvisibility=hidden
-  -ffile-prefix-map="$WORK_DIR=/build"
-  -ffile-prefix-map="$REPO_ROOT=/src"
-  -ffile-prefix-map="$CACHE_DIR=/cache"
   -DWASM_RT_MEMCHECK_BOUNDS_CHECK=1
   -DWASM_RT_STACK_DEPTH_COUNT=1
   -DWASM_RT_USE_SEGUE=0
+  ${TARGET_CFLAGS[@]+"${TARGET_CFLAGS[@]}"}
+)
+COMMON_CFLAGS=(
+  "${MANIFEST_CFLAGS[@]}"
+  -ffile-prefix-map="$WORK_DIR=/build"
+  -ffile-prefix-map="$REPO_ROOT=/src"
+  -ffile-prefix-map="$CACHE_DIR=/cache"
   -I"$GEN_DIR"
 )
 
@@ -172,6 +177,7 @@ LIB_SHA="$(target_sha256 "$STAGE/$LIB_NAME" | awk '{print $1}')"
 HDR_SHA="$(target_sha256 "$STAGE/include/pw_py_engine.h" | awk '{print $1}')"
 INV_SHA="$(target_sha256 "$STAGE/imports.json" | awk '{print $1}')"
 CC_VER="$(cc --version | head -n1 | tr '"' "'")"
+COMPILE_FLAGS_JSON="$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "${MANIFEST_CFLAGS[@]}")"
 
 cat > "$STAGE/artifact-manifest.json" <<EOF
 {
@@ -192,7 +198,7 @@ cat > "$STAGE/artifact-manifest.json" <<EOF
   "import_count": 43,
   "import_inventory_sha256": "$INV_SHA",
   "toolchain": "$CC_VER",
-  "compile_flags": ["-O1", "-g0", "-fPIC", "-fvisibility=hidden", "-DWASM_RT_MEMCHECK_BOUNDS_CHECK=1", "-DWASM_RT_STACK_DEPTH_COUNT=1", "-DWASM_RT_USE_SEGUE=0"],
+  "compile_flags": $COMPILE_FLAGS_JSON,
   "codesign_hardened": $CODESIGN_HARDENED,
   "jit_entitlements": []
 }

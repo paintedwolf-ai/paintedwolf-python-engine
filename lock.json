@@ -1,6 +1,6 @@
 {
   "schema_version": "paintedwolf.native-python-engine-lock/v1",
-  "engine_tag": "pw-cpython-wasi-engine-v0.6.0",
+  "engine_tag": "pw-cpython-wasi-engine-v0.6.1",
   "abi_version": 1,
   "cpython": {
     "version": "3.12.0",
